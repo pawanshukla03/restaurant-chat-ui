@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chat</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=2">
+</head>
+<body>
+  <div class="chat-app">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <h2 class="sidebar-title">Messages</h2>
+        <button type="button" class="icon-btn" id="newChatBtn" aria-label="New chat">+</button>
+      </div>
+      <div class="sidebar-search">
+        <span class="sidebar-search-icon" aria-hidden="true">⌕</span>
+        <input type="text" placeholder="Search conversations" class="sidebar-search-input" id="searchConversations" />
+      </div>
+      <nav class="conversation-list" id="conversationList">
+        <!-- Chats populated by app.js -->
+      </nav>
+    </aside>
+
+    <div class="chat-panel">
+      <header class="chat-header">
+        <div class="header-avatar">A</div>
+        <div class="header-info">
+          <h1>FAQ Assistant</h1>
+          <span class="status">Ask about the FAQ</span>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="header-action-btn" id="bookTableBtn">Book a table</button>
+          <a href="calendar.html" class="header-action-btn header-action-btn--link" target="_blank" rel="noopener">View calendar</a>
+        </div>
+      </header>
+
+      <main class="chat-main">
+      <div class="messages" id="messages">
+        <!-- Messages for selected chat rendered by app.js -->
+      </div>
+
+      <form class="composer" id="composer">
+        <button type="button" class="composer-btn composer-btn--attach" aria-label="Attach">📎</button>
+        <input
+          type="text"
+          class="composer-input"
+          id="messageInput"
+          placeholder="Type a message…"
+          autocomplete="off"
+        />
+        <button type="submit" class="composer-btn composer-btn--send" aria-label="Send">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/>
+          </svg>
+        </button>
+      </form>
+    </main>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="bookingModal" hidden>
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Book a table</h3>
+        <button type="button" class="icon-btn modal-close" id="closeBookingModal" aria-label="Close">×</button>
+      </div>
+      <form class="booking-form" id="bookingForm">
+        <label class="booking-label">Date</label>
+        <input type="date" class="booking-input" id="bookingDate" required />
+        <label class="booking-label">Time</label>
+        <select class="booking-input" id="bookingTime" required>
+          <option value="">Select time</option>
+        </select>
+        <label class="booking-label">Your name</label>
+        <input type="text" class="booking-input" id="bookingName" placeholder="Guest" />
+        <label class="booking-label">Party size</label>
+        <input type="number" class="booking-input" id="bookingPartySize" min="1" max="40" value="2" />
+        <div class="modal-actions">
+          <button type="button" class="btn btn--secondary" id="cancelBookingBtn">Cancel</button>
+          <button type="submit" class="btn btn--primary">Confirm booking</button>
+        </div>
+      </form>
+      <p class="booking-hint" id="bookingHint"></p>
+    </div>
+  </div>
+
+  <script src="app.js?v=2"></script>
+</body>
+</html>

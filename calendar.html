@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Restaurant calendar – Harvest Table</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .calendar-page { max-width: 1200px; margin: 0 auto; padding: 24px; min-height: 100vh; }
+    .calendar-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 16px; }
+    .calendar-header h1 { font-size: 1.5rem; font-weight: 600; }
+    .calendar-date-wrap { display: flex; align-items: center; gap: 12px; }
+    .calendar-date-wrap label { font-size: 0.875rem; color: var(--text-secondary); }
+    .calendar-date-wrap input { padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-header); color: var(--text-primary); font-family: inherit; }
+    .calendar-back { color: var(--accent); text-decoration: none; font-size: 0.9375rem; }
+    .calendar-back:hover { text-decoration: underline; }
+    .calendar-grid-wrap { overflow-x: auto; margin-bottom: 24px; }
+    .calendar-grid { border-collapse: collapse; width: 100%; min-width: 800px; font-size: 0.8125rem; }
+    .calendar-grid th, .calendar-grid td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; }
+    .calendar-grid th { background: var(--bg-header); color: var(--text-secondary); font-weight: 500; }
+    .calendar-grid td { background: var(--bg-app); }
+    .calendar-grid .slot-cell { min-width: 72px; }
+    .calendar-grid .table-name { font-weight: 500; min-width: 80px; }
+    .calendar-grid .booked { background: rgba(232, 184, 109, 0.2); color: var(--text-primary); }
+    .calendar-list h3 { font-size: 1rem; margin-bottom: 12px; color: var(--text-secondary); }
+    .calendar-list ul { list-style: none; }
+    .calendar-list li { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 8px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .calendar-list .no-bookings { color: var(--text-secondary); font-size: 0.9375rem; }
+    .calendar-error { color: #f87171; font-size: 0.9375rem; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="calendar-page">
+    <header class="calendar-header">
+      <h1>Restaurant calendar</h1>
+      <div class="calendar-date-wrap">
+        <label for="calendarDate">Date</label>
+        <input type="date" id="calendarDate" />
+      </div>
+      <a href="index.html" class="calendar-back">← Back to chat</a>
+    </header>
+
+    <p class="calendar-hint" id="calendarHint">10 tables, 4 seats each. Hours: <span id="hoursSpan">—</span></p>
+
+    <div class="calendar-grid-wrap">
+      <table class="calendar-grid" id="calendarGrid">
+        <thead id="gridHead"></thead>
+        <tbody id="gridBody"></tbody>
+      </table>
+    </div>
+
+    <section class="calendar-list">
+      <h3>Bookings for this day</h3>
+      <ul id="bookingsList"></ul>
+      <p class="calendar-error" id="calendarError" hidden></p>
+    </section>
+  </div>
+
+  <script>
+    const API_BASE = "http://127.0.0.1:8000";
+    const calendarDate = document.getElementById("calendarDate");
+    const gridHead = document.getElementById("gridHead");
+    const gridBody = document.getElementById("gridBody");
+    const bookingsList = document.getElementById("bookingsList");
+    const hoursSpan = document.getElementById("hoursSpan");
+    const calendarError = document.getElementById("calendarError");
+
+    const SLOTS = [];
+    (function () {
+      for (let h = 11; h < 22; h++) {
+        SLOTS.push(`${String(h).padStart(2, "0")}:00`, `${String(h).padStart(2, "0")}:30`);
+      }
+    })();
+
+    function setToday() {
+      calendarDate.value = new Date().toISOString().slice(0, 10);
+    }
+
+    async function loadHours() {
+      try {
+        const r = await fetch(`${API_BASE}/api/restaurant/hours`);
+        const d = await r.json();
+        hoursSpan.textContent = `${d.open || "11:00"} – ${d.close || "22:00"}`;
+      } catch (_) {
+        hoursSpan.textContent = "11:00 – 22:00";
+      }
+    }
+
+    function slotToMinutes(s) {
+      const [h, m] = s.split(":").map(Number);
+      return h * 60 + m;
+    }
+
+    function bookingOverlapsSlot(booking, slot) {
+      const slotStart = slotToMinutes(slot);
+      const slotEnd = slotStart + 30;
+      const bStart = slotToMinutes(booking.start_time);
+      const bEnd = slotToMinutes(booking.end_time);
+      return slotStart < bEnd && slotEnd > bStart;
+    }
+
+    async function loadBookings() {
+      const date = calendarDate.value;
+      if (!date) return;
+      calendarError.hidden = true;
+      try {
+        const r = await fetch(`${API_BASE}/api/bookings?date=${encodeURIComponent(date)}`);
+        const d = await r.json();
+        const bookings = d.bookings || [];
+        renderGrid(date, bookings);
+        renderList(bookings);
+      } catch (e) {
+        calendarError.textContent = "Could not load bookings. Is the backend running?";
+        calendarError.hidden = false;
+        gridHead.innerHTML = "";
+        gridBody.innerHTML = "";
+        bookingsList.innerHTML = "<li class=\"no-bookings\">—</li>";
+      }
+    }
+
+    function renderGrid(date, bookings) {
+      gridHead.innerHTML = "<th class=\"table-name\">Table</th>" + SLOTS.map((s) => `<th class="slot-cell">${s}</th>`).join("");
+      gridBody.innerHTML = "";
+      for (let tableId = 1; tableId <= 10; tableId++) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td class="table-name">Table ${tableId}</td>`;
+        SLOTS.forEach((slot) => {
+          const td = document.createElement("td");
+          td.className = "slot-cell";
+          const b = bookings.find(
+            (x) => x.table_id === tableId && bookingOverlapsSlot(x, slot)
+          );
+          if (b) {
+            td.className += " booked";
+            td.title = `${b.guest_name} ${b.start_time}–${b.end_time}`;
+            td.textContent = b.guest_name;
+          }
+          tr.appendChild(td);
+        });
+        gridBody.appendChild(tr);
+      }
+    }
+
+    function renderList(bookings) {
+      if (!bookings.length) {
+        bookingsList.innerHTML = "<li class=\"no-bookings\">No bookings for this day.</li>";
+        return;
+      }
+      bookings.sort((a, b) => a.start_time.localeCompare(b.start_time));
+      bookingsList.innerHTML = bookings
+        .map(
+          (b) =>
+            `<li>Table ${b.table_id} · ${b.start_time}–${b.end_time} · ${b.guest_name}${b.party_size > 0 ? ` (${b.party_size})` : ""}</li>`
+        )
+        .join("");
+    }
+
+    calendarDate.addEventListener("change", loadBookings);
+    setToday();
+    loadHours();
+    loadBookings();
+  </script>
+</body>
+</html>
